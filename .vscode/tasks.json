@@ -1,0 +1,9 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {"label": "Run unit tests", "type": "process", "command": "${command:python.interpreterPath}", "args": ["-m", "unittest", "discover", "-s", ".", "-p", "test_*.py"], "options": {"env": {"QT_QPA_PLATFORM": "offscreen"}}, "problemMatcher": []},
+    {"label": "Check public source", "type": "process", "command": "${command:python.interpreterPath}", "args": ["tools/check_public_source.py"], "problemMatcher": []},
+    {"label": "Export source ZIP", "type": "process", "command": "${command:python.interpreterPath}", "args": ["build_source.py", "--output", "dist/local-music-studio-source.zip"], "problemMatcher": []},
+    {"label": "Run offline app", "type": "process", "command": "/bin/sh", "args": ["launch.sh"], "problemMatcher": []}
+  ]
+}

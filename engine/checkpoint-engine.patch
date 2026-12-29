@@ -1,0 +1,238 @@
+diff --git a/src/dit-sampler.h b/src/dit-sampler.h
+index 34a7a07..95c6cf2 100644
+--- a/src/dit-sampler.h
++++ b/src/dit-sampler.h
+@@ -1,3 +1,4 @@
++#include "lms-checkpoint.h"
+ #pragma once
+ // dit-sampler.h: DiT sampling loop with APG (Adaptive Projected Guidance)
+ //
+@@ -142,7 +143,9 @@ static int dit_ggml_generate(DiTGGML *           model,
+                              const float *       context_switch = nullptr,
+                              int                 cover_steps    = -1,
+                              bool (*cancel)(void *)             = nullptr,
+-                             void * cancel_data                 = nullptr) {
++                             void * cancel_data                 = nullptr,
++                             void (*saved)(int,const float *,int,void *) = nullptr,
++                             void * saved_data = nullptr) {
+     DiTGGMLConfig & c       = model->cfg;
+     int             Oc      = c.out_channels;      // 64
+     int             ctx_ch  = c.in_channels - Oc;  // 128
+@@ -307,9 +310,24 @@ static int dit_ggml_generate(DiTGGML *           model,
+ 
+     struct ggml_tensor * t_t = ggml_graph_get_tensor(gf, "t");
+ 
++    int first_step=0;
++    std::vector<float> checkpoint;
++    if (!lms_dir().empty()) {
++        if (N!=1 || do_cfg) throw std::runtime_error("Checkpoints require single-item turbo generation without CFG");
++        for(int k=num_steps;k>=1;--k) {
++            if(lms_read("step-"+std::to_string(k)+".bin",checkpoint,(size_t)n_total*2)) {
++                first_step=k;
++                memcpy(xt.data(),checkpoint.data(),n_total*sizeof(float));
++                if(k==num_steps)memcpy(output,checkpoint.data()+n_total,n_total*sizeof(float));
++                fprintf(stderr,"[Checkpoint] Resuming after completed step %d/%d\n",k,num_steps);
++                if(saved)saved(k,checkpoint.data()+n_total,T,saved_data);
++                break;
++            }
++        }
++    }
+     // Flow matching loop
+     bool switched_cover = false;
+-    for (int step = 0; step < num_steps; step++) {
++    for (int step = first_step; step < num_steps; step++) {
+         if (cancel && cancel(cancel_data)) {
+             fprintf(stderr, "[DiT] Cancelled at step %d/%d\n", step, num_steps);
+             ggml_free(ctx);
+@@ -447,6 +465,11 @@ static int dit_ggml_generate(DiTGGML *           model,
+             debug_dump_2d(dbg, name, vt.data(), T, Oc);
+         }
+ 
++        std::vector<float> estimate;
++        if(!lms_dir().empty()) {
++            estimate.resize(n_total);
++            for(int i=0;i<n_total;i++)estimate[i]=xt[i]-vt[i]*t_curr;
++        }
+         // euler step (all N samples)
+         if (step == num_steps - 1) {
+             for (int i = 0; i < n_total; i++) {
+@@ -459,6 +482,16 @@ static int dit_ggml_generate(DiTGGML *           model,
+             }
+         }
+ 
++        if(!lms_dir().empty()) {
++            checkpoint.assign(xt.begin(),xt.end());
++            checkpoint.insert(checkpoint.end(),estimate.begin(),estimate.end());
++            lms_write("step-"+std::to_string(step+1)+".bin",checkpoint);
++            fprintf(stderr,"[Checkpoint] Saved completed step %d/%d\n",step+1,num_steps);
++            fflush(stderr);
++            if(saved)saved(step+1,estimate.data(),T,saved_data);
++            const char * stop=getenv("LMS_STOP_AFTER_STEP");
++            if(stop && atoi(stop)==step+1){ggml_free(ctx);return -1;}
++        }
+         // debug dump (sample 0 only)
+         if (dbg && dbg->enabled) {
+             char name[64];
+diff --git a/src/pipeline-synth.cpp b/src/pipeline-synth.cpp
+index dbc0d70..3c4a5ae 100644
+--- a/src/pipeline-synth.cpp
++++ b/src/pipeline-synth.cpp
+@@ -3,6 +3,7 @@
+ // Wraps DiT + TextEncoder + CondEncoder + VAE for audio generation.
+ 
+ #include "pipeline-synth.h"
++#include "wav.h"
+ 
+ #include "bpe.h"
+ #include "cond-enc.h"
+@@ -263,6 +264,12 @@ int ace_synth_generate(AceSynth *         ctx,
+         timer.reset();
+         int T_audio = src_len;
+ 
++        if(lms_read("reference.bin",cover_latents)) {
++            if(cover_latents.size()%64)throw std::runtime_error("Invalid reference checkpoint");
++            T_cover=(int)cover_latents.size()/64;
++            have_cover=true;
++            fprintf(stderr,"[Checkpoint] Reused encoded reference (%d frames)\n",T_cover);
++        } else {
+         VAEEncoder vae_enc = {};
+         vae_enc_load(&vae_enc, ctx->params.vae_path);
+         int max_T_lat = (T_audio / 1920) + 64;
+@@ -276,6 +283,8 @@ int ace_synth_generate(AceSynth *         ctx,
+             return -1;
+         }
+         cover_latents.resize(T_cover * 64);
++        lms_write("reference.bin",cover_latents);
++        }
+         fprintf(stderr, "[Cover] Encoded: T_cover=%d (%.2fs), %.1f ms\n", T_cover, (float) T_cover * 1920.0f / 48000.0f,
+                 timer.ms());
+         have_cover = true;
+@@ -669,11 +678,41 @@ int ace_synth_generate(AceSynth *         ctx,
+     fprintf(stderr, "[DiT] Starting: T=%d, S=%d, enc_S=%d, steps=%d, batch=%d%s\n", T, S, enc_S, num_steps, batch_n,
+             have_cover ? " (cover)" : "");
+ 
++
++    auto save_audio = [](int step, const float * latent, int frames, void * data) {
++        AceSynth * engine=static_cast<AceSynth *>(data);
++        if(!engine->have_vae || getenv("LMS_SKIP_STEP_AUDIO"))return;
++        std::string path=lms_dir()+"/step-"+std::to_string(step)+".wav";
++        if(access(path.c_str(),F_OK)==0)return;
++        fprintf(stderr,"[Checkpoint] Decoding playable step %d (rough intermediate)\n",step);
++        fflush(stderr);
++        std::vector<float> audio((size_t)2*frames*1920);
++        int n=vae_ggml_decode_tiled(&engine->vae,latent,frames,audio.data(),frames*1920,
++                                   engine->params.vae_chunk,engine->params.vae_overlap);
++        if(n<=0)throw std::runtime_error("Cannot decode saved step; latent checkpoint retained");
++        // Peak-limit rough intermediates to -3 dBFS; preserve final render mastering.
++        float peak=1.0f;for(int i=0;i<2*n;i++)peak=std::max(peak,std::abs(audio[i]));
++        std::vector<int16_t> pcm((size_t)2*n);
++        for(int i=0;i<n;i++){pcm[2*i]=(int16_t)(audio[i]/peak*23197);pcm[2*i+1]=(int16_t)(audio[n+i]/peak*23197);}
++        std::string tmp=path+".tmp";
++        FILE * f=fopen(tmp.c_str(),"wb");if(!f)throw std::runtime_error("Cannot write step audio");
++        uint32_t size=(uint32_t)pcm.size()*2, riff=size+36, fmt=16, rate=48000, bytes=192000;
++        uint16_t codec=1, channels=2, align=4,bits=16;
++        bool ok=true;
++        auto put=[&](const void * p,size_t count){if(fwrite(p,1,count,f)!=count)ok=false;};
++        put("RIFF",4);put(&riff,4);put("WAVEfmt ",8);put(&fmt,4);put(&codec,2);put(&channels,2);
++        put(&rate,4);put(&bytes,4);put(&align,2);put(&bits,2);put("data",4);put(&size,4);put(pcm.data(),size);
++        ok=fflush(f)==0 && ok;ok=fsync(fileno(f))==0 && ok;ok=fclose(f)==0 && ok;
++        if(!ok || rename(tmp.c_str(),path.c_str()))throw std::runtime_error("Cannot save step audio; checkpoint retained");
++        fprintf(stderr,"[Checkpoint] Audio ready: step %d\n",step);fflush(stderr);
++    };
++
+     timer.reset();
+     int dit_rc =
+         dit_ggml_generate(&ctx->dit, noise.data(), context.data(), enc_hidden.data(), enc_S, T, batch_n, num_steps,
+                           schedule.data(), output.data(), guidance_scale, &dbg,
+-                          context_silence.empty() ? nullptr : context_silence.data(), cover_steps, cancel, cancel_data);
++                          context_silence.empty() ? nullptr : context_silence.data(), cover_steps, cancel, cancel_data,
++                          lms_dir().empty()?nullptr:+save_audio,ctx);
+     if (dit_rc != 0) {
+         return -1;
+     }
+diff --git a/src/vae-enc.h b/src/vae-enc.h
+index 0ce92d7..11f6d0b 100644
+--- a/src/vae-enc.h
++++ b/src/vae-enc.h
+@@ -1,3 +1,4 @@
++#include "lms-checkpoint.h"
+ // vae-enc.h: AutoencoderOobleck encoder (audio -> latent) via ggml
+ //
+ // Mirror of vae.h decoder. Reuses VAEResUnit, load helpers, graph ops.
+@@ -334,7 +335,11 @@ static int vae_enc_encode_tiled(VAEEncoder *  m,
+         int win_len = win_end - win_start;
+ 
+         // Encode this window
+-        int tile_T = vae_enc_compute(m, audio + win_start * 2, win_len);
++        std::vector<float> cached_raw;
++        bool cached=lms_read("reference-tile-"+std::to_string(i)+".bin",cached_raw);
++        if(cached && cached_raw.size()%128)throw std::runtime_error("Invalid reference tile checkpoint");
++        int tile_T = cached ? (int)cached_raw.size()/128 : vae_enc_compute(m, audio + win_start * 2, win_len);
++        if(cached)fprintf(stderr,"[Checkpoint] Reused reference tile %d/%d\n",i+1,num_steps);
+         if (tile_T < 0) {
+             fprintf(stderr, "[VAE-Enc] FATAL: tile %d encode failed\n", i);
+             return -1;
+@@ -367,7 +372,12 @@ static int vae_enc_encode_tiled(VAEEncoder *  m,
+         // Only read the first 64 channels (mean), skip scale channels 64..127
+         size_t             out_bytes = (size_t) 128 * tile_T * sizeof(float);
+         std::vector<float> raw(128 * tile_T);
+-        ggml_backend_tensor_get(m->graph_output, raw.data(), 0, out_bytes);
++        if(cached)raw.swap(cached_raw);
++        else {
++            ggml_backend_tensor_get(m->graph_output, raw.data(), 0, out_bytes);
++            lms_write("reference-tile-"+std::to_string(i)+".bin",raw);
++            if(!lms_dir().empty())fprintf(stderr,"[Checkpoint] Saved reference tile %d/%d\n",i+1,num_steps);
++        }
+ 
+         for (int t = 0; t < core_len; t++) {
+             for (int c = 0; c < 64; c++) {
+@@ -376,6 +386,8 @@ static int vae_enc_encode_tiled(VAEEncoder *  m,
+         }
+ 
+         latent_write_pos += core_len;
++        const char * stop_tile=getenv("LMS_STOP_AFTER_TILE");
++        if(!cached && stop_tile && atoi(stop_tile)==i+1)return -1;
+     }
+ 
+     fprintf(stderr, "[VAE-Enc] Tiled encode done: %d tiles -> T_latent=%d (%.2fs @ 48kHz)\n", num_steps,
+diff --git a/src/lms-checkpoint.h b/src/lms-checkpoint.h
+new file mode 100644
+--- /dev/null
++++ b/src/lms-checkpoint.h
+@@ -0,0 +1,36 @@
++#pragma once
++// Local Music Studio checkpoint extension. MIT. CPU turbo, single item only.
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <stdexcept>
++#include <string>
++#include <vector>
++#include <unistd.h>
++#include <fcntl.h>
++static std::string lms_dir() { const char * p=getenv("LMS_CHECKPOINT_DIR"); return p?p:""; }
++static uint64_t lms_hash(const float * p, size_t n) {
++    uint64_t h=1469598103934665603ULL;
++    const unsigned char * b=reinterpret_cast<const unsigned char *>(p);
++    for(size_t i=0;i<n*sizeof(float);++i) {h^=b[i];h*=1099511628211ULL;} return h;
++}
++static void lms_write(const std::string & name, const std::vector<float> & values) {
++    if(lms_dir().empty())return;
++    std::string dest=lms_dir()+"/"+name, tmp=dest+".tmp";
++    FILE * f=fopen(tmp.c_str(),"wb"); if(!f)throw std::runtime_error("Cannot save checkpoint");
++    uint64_t hdr[3]={0x4c4d534350303031ULL,values.size(),lms_hash(values.data(),values.size())};
++    bool ok=fwrite(hdr,sizeof(hdr),1,f)==1 && fwrite(values.data(),sizeof(float),values.size(),f)==values.size();
++    ok=fflush(f)==0 && ok; ok=fsync(fileno(f))==0 && ok; ok=fclose(f)==0 && ok;
++    if(!ok || rename(tmp.c_str(),dest.c_str()))throw std::runtime_error("Checkpoint write failed");
++    int fd=::open(lms_dir().c_str(),O_RDONLY|O_DIRECTORY); if(fd>=0){fsync(fd);close(fd);}
++}
++static bool lms_read(const std::string & name, std::vector<float> & values, size_t expected=0) {
++    if(lms_dir().empty())return false;
++    FILE * f=fopen((lms_dir()+"/"+name).c_str(),"rb"); if(!f)return false;
++    uint64_t h[3]={};
++    bool ok=fread(h,sizeof(h),1,f)==1 && h[0]==0x4c4d534350303031ULL && h[1]>0 && h[1]<100000000ULL && (!expected || h[1]==expected);
++    if(ok){ values.resize(h[1]); ok=fread(values.data(),sizeof(float),values.size(),f)==values.size() && fgetc(f)==EOF && lms_hash(values.data(),values.size())==h[2]; }
++    fclose(f); if(!ok)throw std::runtime_error("Damaged or incompatible checkpoint; original saved steps retained");
++    return true;
++}

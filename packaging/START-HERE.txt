@@ -1,0 +1,68 @@
+LOCAL MUSIC STUDIO — OFFLINE LINUX INSTALLER
+Version 0.3.3 — November 16, 2026
+
+For Linux Mint 22 / Ubuntu 24.04 on Intel/AMD 64-bit PCs (glibc 2.39+).
+Other Linux versions, ARM, Windows and macOS are not certified by this build.
+
+INSTALL
+1. Copy LocalMusicStudio-0.3.3-Linux-x86_64.run to your computer.
+2. In Files > Properties > Permissions, allow running it as a program if needed.
+3. Double-click, choose Run, and confirm installation.
+4. Open Local Music Studio (Offline) from your applications menu.
+
+No administrator password, account or internet download is needed.
+Python 3.12 is required on the target OS for installation. The app carries its
+own Python, audio tools, CPU engines and public base models. Allow 6 GB free
+for installation, plus space for the installer and your future work.
+The desktop must permit unprivileged user/network namespaces (Bubblewrap).
+If offline protection cannot start, the app refuses to run online.
+
+PRIVACY
+The package includes no recordings, personal trained voices, voice indexes,
+lyrics, prompts, results, accounts, caches or settings from the original user.
+Public base weights are included so colleagues can work without downloads.
+Installation and audio processing work offline. Supply your own recordings
+and train your own voice locally. Voice training has a separate 10–120 minute
+budget (25 minutes by default).
+
+WHAT'S NEW
+- Cleanup is now a separate optional step after voice conversion. Listen to
+  Result, then choose Gentle or Strong and Apply cleanup to create a new copy.
+  Before/After comparison and earlier conversions remain available.
+- Final cleanup with Gentle / Strong options. Strong adds click repair,
+  reference-informed gap fades and spectral noise/burst reduction. Timing
+  stays intact. Strong may soften vocal texture: compare a short test.
+- Apply cleanup to a compatible saved conversion without rerendering the
+  voice. New results are saved separately; originals are retained.
+- Reduce voice artifacts: one optional checkbox in Vocals. Uses targeted
+  octave repair, gentler voice blending and breath/consonant protection.
+  Keeps other tracked pitch movement, including vibrato. Can slightly reduce
+  voice similarity; compare a short test. Includes Smooth pitch slips.
+- Vocals and Music / Cover tabs; local voice training and pitch-slip smoothing.
+- Polish the original: gentle processing that keeps its notes and timing.
+- AI-cover production presets, tempo/key requests and Create another take.
+- A time limit of your choice, or 0 / No limit, for rendering.
+- Saved reference-preparation chunks and checkpoints after every AI step.
+- Saved full-length step WAVs: select a step, then Result or Save WAV as.
+- Stop · keep progress and Resume saved run. After reopening, select a
+  Resume available entry from saved runs first. The unfinished operation
+  may need repeating. Earlier runs without checkpoints cannot be resumed.
+
+Start with a short test. Generative covers can change riffs, timing or vocals.
+Early step audio can sound rough; decoding each step adds processing time and
+disk use. None of these features guarantees a particular production quality.
+Voice conversion preserves an existing sung performance; polishing preserves
+the original recorded notes and timing.
+
+SHARING
+Share this version's .run installer, .sha256 checksum, and this guide.
+The small source ZIP is optional for code review and GitHub.
+The app wrapper is open-source (MIT); dependency/model licenses are included.
+The checksum detects corruption; it is not a publisher's digital signature.
+This release is tested locally, not on every colleague's computer.
+An older installation is kept in its own folder; the menu entry opens this one.
+
+RESTORING YOUR OWN WORK
+This installer restores the current program and public base models. Your saved
+voices, recordings and results belong to your separate private studio backup.
+Keep that backup as well when reinstalling.

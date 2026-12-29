@@ -1,0 +1,29 @@
+name: Source checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  unit-tests:
+    runs-on: ubuntu-24.04
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libegl1 libgl1
+          python -m pip install -r requirements-dev.txt
+      - name: Check public source
+        run: python tools/check_public_source.py
+      - name: Test app source
+        run: python -m unittest discover -s . -p 'test_*.py'
+      - name: Test release helpers
+        run: python -m unittest discover -s tools -p 'test_*.py'
+      - name: Build source archive
+        run: python build_source.py --output dist/local-music-studio-source.zip
