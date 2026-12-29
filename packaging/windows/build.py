@@ -166,10 +166,10 @@ def native(package, work):
     patch.write_bytes((ROOT / 'engine/checkpoint-engine.patch').read_bytes().replace(b'\r\n', b'\n'))
     subprocess.run(['git', '-C', str(source), 'apply', str(patch)], check=True)
     shutil.copy2(ROOT / 'engine/lms-checkpoint.h', source / 'src/lms-checkpoint.h')
-    flags = f'/utf-8 /pathmap:{source}=. /pathmap:{build}=build'
+    flags = f'/utf-8 /DNOMINMAX /DWIN32_LEAN_AND_MEAN /pathmap:{source}=. /pathmap:{build}=build'
     linker = '/MANIFEST:EMBED /MANIFESTINPUT:' + str(ROOT / 'engine/windows-utf8.manifest')
     subprocess.run(['cmake', '-S', str(source), '-B', str(build), '-A', 'x64',
-        '-DCMAKE_CXX_FLAGS=' + flags, '-DCMAKE_C_FLAGS=' + flags,
+        '-DCMAKE_CXX_FLAGS=' + flags + ' /EHsc', '-DCMAKE_C_FLAGS=' + flags,
         '-DCMAKE_EXE_LINKER_FLAGS=' + linker, '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded',
         '-DGGML_CUDA=OFF', '-DGGML_VULKAN=OFF', '-DGGML_NATIVE=OFF', '-DGGML_OPENMP=OFF',
         '-DGGML_BACKEND_DL=ON', '-DGGML_CPU_ALL_VARIANTS=OFF', '-DGGML_AVX2=ON'], check=True)
