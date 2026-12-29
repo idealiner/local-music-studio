@@ -12,6 +12,12 @@ import windows_security
 
 
 class WindowsRouting(unittest.TestCase):
+    def test_native_checkpoint_identity_uses_windows_executable(self):
+        with patch.object(worker, "IS_WINDOWS", True):
+            self.assertEqual(worker.native_engine().name, "ace-synth.exe")
+        with patch.object(worker, "IS_WINDOWS", False):
+            self.assertEqual(worker.native_engine().name, "ace-synth")
+
     def test_protected_programs_cover_python_engines_and_audio(self):
         paths = windows_security.protected_programs(Path('app'))
         self.assertEqual(len(paths), 6)

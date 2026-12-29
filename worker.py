@@ -24,6 +24,10 @@ from lms_files import publish
 cancelled = False
 
 
+def native_engine():
+    return BASE / "native/checkpoint-engine" / ("ace-synth.exe" if IS_WINDOWS else "ace-synth")
+
+
 def offline_check():
     if IS_WINDOWS:
         from windows_security import offline_check as windows_offline
@@ -205,7 +209,7 @@ def voice_command(job):
 def native_command(job):
     production=json.loads((job/'production.json').read_text())
     reference=[] if float(production.get('audio_cover_strength',.5))==0 else ['--src-audio',str(job/'original.wav')]
-    engine = [str(BASE / ("native/checkpoint-engine/ace-synth.exe" if IS_WINDOWS else "native/checkpoint-engine/ace-synth")), *reference,
+    engine = [str(native_engine()), *reference,
               "--request", str(job / "production.json"), "--embedding", str(BASE / "models" / MODELS[0]),
               "--dit", str(BASE / "models" / MODELS[1]), "--vae", str(BASE / "models" / MODELS[2]), "--wav"]
     if IS_WINDOWS:
@@ -277,7 +281,7 @@ def run_job(job, resume=False):
         polish_mode=request.get('music_process','cover')=='polish'
         report['music_process']='polish' if polish_mode else 'cover'
         needs_voice = vocal_mode in ('my_voice','convert')
-        required = [] if vocal_mode == 'convert' or polish_mode else [BASE / ("native/checkpoint-engine/ace-synth.exe" if IS_WINDOWS else "native/checkpoint-engine/ace-synth"), *(BASE / "models" / n for n in MODELS)]
+        required = [] if vocal_mode == 'convert' or polish_mode else [native_engine(), *(BASE / "models" / n for n in MODELS)]
         if needs_voice:
             required += [(CPU_ENV/'python.exe' if IS_WINDOWS else RVC_ROOT/'venv/bin/python'),RVC_ROOT/'models/rmvpe.pt',RVC_ROOT/'rvc/infer/hubert.py']
             if not request.get('dry_vocal',False) or vocal_mode != 'convert':
@@ -360,7 +364,7 @@ def run_job(job, resume=False):
                     last_emit[0] = time.monotonic()
             if vocal_mode != 'convert':
                 prepare_checkpoints(job,production,[BASE/'models'/n for n in MODELS],
-                                    BASE/'native/checkpoint-engine/ace-synth',lambda p:file_hash(p,deadline))
+                                    native_engine(),lambda p:file_hash(p,deadline))
                 with (job / "generation.log").open("a" if resume else "w") as log:
                     run_command(native_command(job), log, deadline, tick)
             output = job / "production0.wav"
