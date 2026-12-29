@@ -156,13 +156,15 @@ def runtime(package):
 def native(package, work):
     source = work / 'ace-source'
     build = work / 'ace-build'
-    subprocess.run(['git', 'clone', '--filter=blob:none', '--no-checkout',
+    subprocess.run(['git', 'clone', '-c', 'core.autocrlf=false', '--filter=blob:none', '--no-checkout',
                     'https://github.com/ace-step/acestep.vst3.git', str(source)], check=True)
     subprocess.run(['git', '-C', str(source), 'checkout', '47c0b50dd77b32a3dfc481586a7df8c20e6735aa'], check=True)
     subprocess.run(['git', '-C', str(source), 'submodule', 'update', '--init', '--depth', '1'], check=True)
     revision = subprocess.check_output(['git', '-C', str(source / 'ggml'), 'rev-parse', 'HEAD'], text=True).strip()
     assert revision == '4d74a9a872510faeeb62eaf44e00b373160b3e57'
-    subprocess.run(['git', '-C', str(source), 'apply', str(ROOT / 'engine/checkpoint-engine.patch')], check=True)
+    patch = work / 'checkpoint-engine.patch'
+    patch.write_bytes((ROOT / 'engine/checkpoint-engine.patch').read_bytes().replace(b'\r\n', b'\n'))
+    subprocess.run(['git', '-C', str(source), 'apply', str(patch)], check=True)
     shutil.copy2(ROOT / 'engine/lms-checkpoint.h', source / 'src/lms-checkpoint.h')
     flags = f'/utf-8 /pathmap:{source}=. /pathmap:{build}=build'
     linker = '/MANIFEST:EMBED /MANIFESTINPUT:' + str(ROOT / 'engine/windows-utf8.manifest')
@@ -228,9 +230,9 @@ def main():
         target = args.package / path.relative_to(ROOT)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, target)
+    native(args.package, args.work)
     public_assets(args.package, args.work)
     runtime(args.package)
-    native(args.package, args.work)
     external_tools(args.package, args.work)
     for name in ['state', 'data/jobs', 'data/voices']:
         (args.package / name).mkdir(parents=True, exist_ok=True)

@@ -35,7 +35,7 @@ class WindowsProcess:
         startup.hStdInput, startup.hStdOutput, startup.hStdError = stdin, stdout, stdout
         thread = None
         try:
-            flags = win32con.CREATE_SUSPENDED | win32con.CREATE_NO_WINDOW | win32con.BELOW_NORMAL_PRIORITY_CLASS
+            flags = win32con.CREATE_SUSPENDED | win32con.CREATE_NO_WINDOW | win32process.BELOW_NORMAL_PRIORITY_CLASS
             self.process, thread, self.pid, _ = win32process.CreateProcess(
                 self.args[0], subprocess.list2cmdline(self.args), None, None, True,
                 flags, os.environ.copy(), None, startup)
