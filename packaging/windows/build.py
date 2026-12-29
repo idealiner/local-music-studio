@@ -215,9 +215,10 @@ def external_tools(package, work):
         subprocess.run([str(package/'runtime/tools'/(name+'.exe')),'-version'],check=True,stdout=subprocess.DEVNULL)
     prerequisites = package / 'prerequisites'
     download('https://aka.ms/vs/17/release/vc_redist.x64.exe', prerequisites / 'vc_redist.x64.exe')
+    powershell_env = {key: value for key, value in os.environ.items() if key.casefold() != 'psmodulepath'}
     signature = subprocess.check_output(['powershell', '-NoProfile', '-Command',
         '$s=Get-AuthenticodeSignature -LiteralPath ' + "'" + str(prerequisites / 'vc_redist.x64.exe').replace("'", "''") +
-        "'; if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notlike '*Microsoft Corporation*'){exit 1};'verified'"], text=True)
+        "'; if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notlike '*Microsoft Corporation*'){exit 1};'verified'"], text=True, env=powershell_env)
     assert 'verified' in signature
     (package / 'LICENSES/WINDOWS-SOURCES.json').write_text(json.dumps({
         'python': {'version': sys.version, 'source': 'https://github.com/actions/python-versions'},
