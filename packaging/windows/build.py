@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -23,6 +24,13 @@ LINUX_SHA = '3169f488f36c9a864b3dfd7f6be93a647d2575be47dc73ee9df2f641e14422db'
 def sha(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def remove_tree(path):
+    def writable(function, name, error):
+        os.chmod(name, stat.S_IWRITE)
+        function(name)
+    shutil.rmtree(path, onexc=writable)
 
 
 def api(path):
@@ -181,8 +189,8 @@ def native(package, work):
             if 'Release' in path.parts and 'CMakeFiles' not in path.parts:
                 shutil.copy2(path, target / path.name)
     assert (target / 'ace-synth.exe').is_file()
-    shutil.rmtree(source)
-    shutil.rmtree(build)
+    remove_tree(source)
+    remove_tree(build)
 
 
 def external_tools(package, work):
