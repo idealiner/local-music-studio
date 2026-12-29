@@ -33,6 +33,16 @@ class WindowsRouting(unittest.TestCase):
 
 @unittest.skipUnless(os.name == 'nt', 'Real Windows Job Object tests')
 class WindowsJobs(unittest.TestCase):
+    def test_engine_runs_in_its_job_directory(self):
+        from windows_process import WindowsProcess
+        with tempfile.TemporaryDirectory(prefix='LMS job space ') as temporary:
+            folder=Path(temporary)
+            with (folder/'engine.log').open('w+') as log:
+                process=WindowsProcess([sys.executable,'-c','import os;print(os.getcwd())'],log)
+                self.assertEqual(process.wait(timeout=15),0)
+                log.seek(0)
+                self.assertEqual(Path(log.read().strip()),folder)
+
     def test_cancel_terminates_the_job(self):
         from windows_process import WindowsProcess
         with tempfile.TemporaryFile(mode='w+') as log:

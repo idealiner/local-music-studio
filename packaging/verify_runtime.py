@@ -66,6 +66,13 @@ def main():
                  'seed':123456,'bpm':0,'keyscale':'',**extra}
         (folder/'request.json').write_text(json.dumps(request));return folder
     music=job('package-checkpoint-test')
+    def checked_job(folder,resume=False,expected=0):
+        result=worker.run_job(folder,resume=resume)
+        if result!=expected:
+            for name in ['voice.log','conversion.log','generation.log']:
+                path=folder/name
+                if path.exists():print(name,path.read_text(errors='replace')[-10000:],flush=True)
+            raise AssertionError((folder/'report.json').read_text())
     original_run=worker.run_command
     def stop_after_completed_step(command,log,deadline,on_tick=None):
         def tick():
@@ -74,12 +81,12 @@ def main():
         return original_run(command,log,deadline,tick if on_tick else None)
     start=time.monotonic()
     with patch.object(worker,'run_command',side_effect=stop_after_completed_step):
-        assert worker.run_job(music)==1
+        checked_job(music,expected=1)
     first=json.loads((music/'report.json').read_text())
     assert first['status']=='cancelled' and resumable(music)
     assert len(saved_steps(music))==2
     worker.cancelled=False
-    assert worker.run_job(music,resume=True)==0
+    checked_job(music,resume=True)
     result=json.loads((music/'report.json').read_text())
     log=(music/'generation.log').read_text()
     assert 'Resuming after completed step 2/8' in log
@@ -88,7 +95,7 @@ def main():
     report['actual_cover_cancel_resume']={'status':'passed','seconds':time.monotonic()-start,'playable_steps':8,
                                          'original_unchanged':True,'no_time_limit':result['limit_seconds'] is None}
     polish=job('package-polish-test',music_process='polish',preservation=1)
-    assert worker.run_job(polish)==0
+    checked_job(polish)
     report['actual_polish_original']='passed'
     # Verify only named public base weights, and that training/voice modules import without downloads.
     import torch
@@ -124,7 +131,7 @@ def main():
     voice=job('package-voice-test',vocal_mode='convert',dry_vocal=True,voice_model=str(test_voice),
               voice_index=str(test_index),smooth_pitch_slips=True,reduce_voice_artifacts=True,voice_pitch=0)
     started=time.monotonic()
-    assert worker.run_job(voice)==0
+    checked_job(voice)
     voice_report=json.loads((voice/'report.json').read_text())
     assert voice_report['voice']['restricted_weights_loader'] and voice_report['original_unchanged']
     assert voice_report['voice']['artifact_reduction']=={'enabled':True,'index_rate':.45,'protect':.20,'restore_unvoiced':True}
@@ -141,7 +148,7 @@ def main():
         request['cleanup_from_job']=str(voice)
         cleanup=app/'data/jobs'/('package-cleanup-'+strength);cleanup.mkdir()
         (cleanup/'request.json').write_text(json.dumps(request))
-        assert worker.run_job(cleanup)==0
+        checked_job(cleanup)
         cleaned=json.loads((cleanup/'report.json').read_text())
         assert cleaned['postprocess_only'] and cleaned['original_unchanged']
         assert cleaned['voice']['final_cleanup']['strength']==strength

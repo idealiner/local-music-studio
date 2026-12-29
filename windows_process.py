@@ -2,6 +2,7 @@
 import math
 import msvcrt
 import os
+from pathlib import Path
 import subprocess
 import win32api
 import win32con
@@ -36,9 +37,12 @@ class WindowsProcess:
         thread = None
         try:
             flags = win32con.CREATE_SUSPENDED | win32con.CREATE_NO_WINDOW | win32process.BELOW_NORMAL_PRIORITY_CLASS
+            # Native ACE writes its final WAV in its working directory. Every
+            # real engine log lives in that job; anonymous test logs have no path.
+            cwd = str(Path(log.name).resolve().parent) if isinstance(log.name, (str, os.PathLike)) else None
             self.process, thread, self.pid, _ = win32process.CreateProcess(
                 self.args[0], subprocess.list2cmdline(self.args), None, None, True,
-                flags, os.environ.copy(), None, startup)
+                flags, os.environ.copy(), cwd, startup)
             win32job.AssignProcessToJobObject(self.job, self.process)
             win32process.ResumeThread(thread)
         except Exception:
