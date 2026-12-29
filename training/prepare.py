@@ -73,6 +73,6 @@ config['train'].update(epochs=epochs,batch_size=1,log_interval=5)
 config['model']['spk_embed_dim']=1
 (exp/'config.json').write_text(json.dumps(config,indent=2))
 features=np.concatenate(all_features).astype('float32');index=faiss.IndexFlatL2(768);index.add(features)
-faiss.write_index(index,str(RUN/'models/voice-test-v1.index'))
+(RUN/'models/voice-test-v1.index').write_bytes(faiss.serialize_index(index).tobytes())
 report={'clips':len(rows),'training_audio_seconds':sum(p['seconds'] for p in segments),'segments':segments,'holdout_seconds':list(holdout),'feature_frames':len(features),'index':'IndexFlatL2','seconds':time.monotonic()-t0}
 (RUN/'dataset-report.json').write_text(json.dumps(report,indent=2));print('DATASET READY',json.dumps(report),flush=True)

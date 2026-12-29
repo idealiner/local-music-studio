@@ -19,8 +19,8 @@ try {
         if ((Get-Item -LiteralPath $path).Length -ne $part.bytes) { throw "Wrong part size: $expected" }
         if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $part.sha256) { throw "Checksum failed: $expected" }
         Write-Host "Verified $expected"
-        $input = [IO.File]::OpenRead($path)
-        try { $input.CopyTo($out, 8MB) } finally { $input.Dispose() }
+        $partStream = [IO.File]::OpenRead($path)
+        try { $partStream.CopyTo($out, 8MB) } finally { $partStream.Dispose() }
     }
     $out.Dispose(); $out = $null
     if ((Get-Item -LiteralPath $partial).Length -ne $manifest.bytes -or

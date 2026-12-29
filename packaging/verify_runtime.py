@@ -120,7 +120,7 @@ def main():
     import numpy as np
     index=faiss.IndexFlatL2(768)
     index.add(np.random.default_rng(1234).normal(0,.1,(16,768)).astype('float32'))
-    test_index=args.report.parent/'synthetic-test.index';faiss.write_index(index,str(test_index))
+    test_index=args.report.parent/'synthetic-test.index';test_index.write_bytes(faiss.serialize_index(index).tobytes())
     voice=job('package-voice-test',vocal_mode='convert',dry_vocal=True,voice_model=str(test_voice),
               voice_index=str(test_index),smooth_pitch_slips=True,reduce_voice_artifacts=True,voice_pitch=0)
     started=time.monotonic()

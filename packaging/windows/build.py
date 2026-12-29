@@ -122,6 +122,13 @@ def public_assets(package, work):
     provenance = json.loads((package / 'LICENSES/PUBLIC-MODELS.json').read_text())
     for row in provenance:
         assert sha(package / row['path']) == row['sha256'], row['path']
+    # FAISS's narrow Windows filename API does not handle every user-profile name.
+    pipeline=package/'engines/rvc/rvc/infer/vc/pipeline.py'
+    text=pipeline.read_text(encoding='utf-8')
+    old='index = faiss.read_index(file_index)'
+    assert old in text
+    text=text.replace(old, 'index = faiss.deserialize_index(np.frombuffer(__import__("pathlib").Path(file_index).read_bytes(), dtype="uint8"))')
+    pipeline.write_text(text,encoding='utf-8')
     for path in paths:
         path.unlink()
     print('Verified public base models and RVC source extracted; no personal models or recordings.', flush=True)
