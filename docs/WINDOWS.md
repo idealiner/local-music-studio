@@ -1,6 +1,6 @@
 # Native Windows build
 
-The native Windows port is being validated as **0.4.0 beta 1**. The stable Linux
+The native Windows port is available as [**0.4.0 beta 1**](https://github.com/idealiner/local-music-studio/releases/tag/v0.4.0-windows-beta.1). The stable Linux
 0.3.3 release remains available. Windows builds are produced on GitHub's standard
 Windows runner; no Linux, WSL, Docker or separately installed Python is required
 to use the finished Windows package.
@@ -8,7 +8,7 @@ to use the finished Windows package.
 Target: 64-bit Windows 11 on an Intel/AMD processor with AVX2, a graphical desktop,
 Windows Firewall enabled, and enough disk/RAM for CPU inference. The build runner
 uses Windows Server 2022; that automated test is not a certification of every
-Windows 11 computer or audio device. Windows ARM is not supported.
+Windows 11 computer or audio device. Manual Windows 11 setup/UAC and physical audio-device playback have not been tested. Windows ARM is not supported.
 
 ## Install
 
@@ -50,10 +50,10 @@ folder preserves its `data/` and `state/`. Keep a separate backup of your own wo
 
 ## Developer build
 
-Dispatch `.github/workflows/windows.yml` on the Windows feature branch. It assembles
+Dispatch `.github/workflows/windows.yml` with `source_ref` set to `main` (or an explicit source commit). It assembles
 a relocatable Python 3.12 runtime, fetches only the checksum-pinned public model
 assets from this project's Linux release, compiles the pinned patched native CPU
 engine with MSVC, and bundles FFmpeg and the Microsoft runtime with provenance.
-Unit checks and real offline generation, voice-conversion and cleanup tests run
+Unit checks and real offline generation, voice-conversion, cleanup and synthetic-audio training tests run
 before distribution packaging. Outputs are uploaded to a draft Windows beta
 release for review; the workflow never makes that draft public automatically.

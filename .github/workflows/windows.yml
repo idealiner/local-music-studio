@@ -4,7 +4,7 @@ on:
     inputs:
       source_ref:
         description: Source branch or commit to build
-        default: feature/windows-native
+        default: main
         required: true
 permissions:
   contents: write
@@ -61,11 +61,16 @@ jobs:
         run: |
           $tag = 'v0.4.0-windows-beta.1'
           $notes = 'Native Windows CPU beta. All bundled runtime, offline-protection, engine, voice-conversion, cleanup, process-control and synthetic-training checks passed on Windows Server 2022. Not yet manually tested on every Windows 11 device. Download every part plus parts.json and both Reassemble-Windows files. Double-click the .cmd file, extract the verified ZIP, then run Install.cmd. One administrator approval configures app-only offline firewall rules and the Microsoft runtime. No Linux, WSL, external Python, personal recordings or personal trained voices are included. The stable Linux release is unchanged.'
-          $existing = gh release list --json tagName,isDraft --jq ".[] | select(.tagName == `"$tag`") | .tagName"
+          $releases = gh release list --json tagName,isDraft | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not inspect existing releases' }
+          $existing = $releases | Where-Object { $_.tagName -eq $tag }
+          if ($existing -and -not $existing.isDraft) { throw 'This beta is already published. Choose a new version; public assets were preserved.' }
           if (-not $existing) {
             gh release create $tag --draft --prerelease --title 'Local Music Studio Windows beta 1' --target (git rev-parse HEAD) --notes $notes
             if ($LASTEXITCODE -ne 0) { throw 'Could not create Windows beta draft' }
           }
+          gh release edit $tag --target (git rev-parse HEAD) --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw 'Could not update the unpublished beta target' }
           $assets = Get-ChildItem -LiteralPath "$env:LMS_WORK\dist\release-assets" -File | ForEach-Object { $_.FullName }
           gh release upload $tag @assets --clobber
           if ($LASTEXITCODE -ne 0) { throw 'Windows beta asset upload failed' }
