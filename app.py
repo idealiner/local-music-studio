@@ -57,8 +57,8 @@ QRadioButton::indicator { width: 15px; height: 15px; border-radius: 8px; border:
 QRadioButton::indicator:checked { background: #b4f2d3; border: 2px solid #4e8d70; }
 """
 CSS += f"""
-QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{ image: url({APP}/up.svg); width: 9px; height: 6px; }}
-QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QComboBox::down-arrow {{ image: url({APP}/down.svg); width: 9px; height: 6px; }}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{ image: url("{(APP/'up.svg').as_posix()}"); width: 9px; height: 6px; }}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QComboBox::down-arrow {{ image: url("{(APP/'down.svg').as_posix()}"); width: 9px; height: 6px; }}
 QScrollArea {{ border: none; }}
 """
 

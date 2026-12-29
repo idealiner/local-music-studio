@@ -33,6 +33,23 @@ class WindowsRouting(unittest.TestCase):
 
 @unittest.skipUnless(os.name == 'nt', 'Real Windows Job Object tests')
 class WindowsJobs(unittest.TestCase):
+    def test_publish_waits_for_a_brief_reader_lock(self):
+        import threading
+        import win32con
+        import win32file
+        from lms_files import publish
+        with tempfile.TemporaryDirectory() as temporary:
+            target=Path(temporary)/'progress.json'
+            pending=Path(temporary)/'progress.tmp'
+            target.write_text('old');pending.write_text('complete')
+            handle=win32file.CreateFile(str(target),win32con.GENERIC_READ,
+                win32con.FILE_SHARE_READ|win32con.FILE_SHARE_WRITE,None,win32con.OPEN_EXISTING,0,None)
+            release=threading.Timer(.2,handle.Close)
+            release.start()
+            try:publish(pending,target)
+            finally:release.join()
+            self.assertEqual(target.read_text(),'complete')
+
     def test_engine_runs_in_its_job_directory(self):
         from windows_process import WindowsProcess
         with tempfile.TemporaryDirectory(prefix='LMS job space ') as temporary:

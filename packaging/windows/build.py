@@ -211,6 +211,8 @@ def external_tools(package, work):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(archive.read(name))
     downloaded.unlink()
+    for name in ['ffmpeg','ffprobe','ffplay']:
+        subprocess.run([str(package/'runtime/tools'/(name+'.exe')),'-version'],check=True,stdout=subprocess.DEVNULL)
     prerequisites = package / 'prerequisites'
     download('https://aka.ms/vs/17/release/vc_redist.x64.exe', prerequisites / 'vc_redist.x64.exe')
     signature = subprocess.check_output(['powershell', '-NoProfile', '-Command',

@@ -20,6 +20,7 @@ MODELS = ["Qwen3-Embedding-0.6B-Q8_0.gguf", "acestep-v15-turbo-Q4_K_M.gguf", "va
 from music_controls import validate_music_controls
 from checkpoints import prepare_checkpoints, saved_steps, resumable
 from render_recovery import generation_progress
+from lms_files import publish
 cancelled = False
 
 
@@ -44,7 +45,7 @@ def offline_check():
 def write_json(path, data):
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_text(json.dumps(data, indent=2))
-    temporary.replace(path)
+    publish(temporary,path)
 
 
 def emit(**data):

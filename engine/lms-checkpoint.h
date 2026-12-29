@@ -29,7 +29,13 @@
 #define F_OK 0
 #endif
 static int lms_publish(const char * from,const char * to) {
-    return MoveFileExA(from,to,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)?0:-1;
+    for(int attempt=0;attempt<100;++attempt) {
+        if(MoveFileExA(from,to,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))return 0;
+        DWORD error=GetLastError();
+        if(error!=ERROR_SHARING_VIOLATION && error!=ERROR_ACCESS_DENIED)return -1;
+        Sleep(20);
+    }
+    return -1;
 }
 #else
 #include <unistd.h>
