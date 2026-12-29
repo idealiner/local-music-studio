@@ -39,7 +39,7 @@ class OfflineJobs(unittest.TestCase):
             path.touch()
             request = {"source": str(path), "style": 'Heavy "wide" guitars\nwith space',
                        "preservation": 0.75, "start_seconds": 0, "mode": "preview", "limit_seconds": 60}
-            self.assertEqual(worker.validate_request(request)[0], path)
+            self.assertEqual(worker.validate_request(request)[0], path.resolve())
             for bad in [-1, 1.1, float("nan")]:
                 with self.assertRaises(ValueError):
                     worker.validate_request({**request, "preservation": bad})
