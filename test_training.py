@@ -71,7 +71,8 @@ class TrainingController(unittest.TestCase):
         self.assertEqual(report['checkpoint']['training_batches'], 5)
         self.assertTrue(report['original_unchanged'])
         self.assertEqual(self.source.read_bytes(), original)
-        self.assertEqual(self.out.stat().st_mode & 0o777, 0o700)
+        if os.name != 'nt':
+            self.assertEqual(self.out.stat().st_mode & 0o777, 0o700)
 
     def test_cancel_keeps_verified_checkpoint_without_marking_complete(self):
         def engine(*_):
