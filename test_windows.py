@@ -41,7 +41,7 @@ class WindowsJobs(unittest.TestCase):
                 process=WindowsProcess([sys.executable,'-c','import os;print(os.getcwd())'],log)
                 self.assertEqual(process.wait(timeout=15),0)
                 log.seek(0)
-                self.assertEqual(Path(log.read().strip()),folder)
+                self.assertEqual(Path(log.read().strip()).resolve(),folder.resolve())
 
     def test_cancel_terminates_the_job(self):
         from windows_process import WindowsProcess
