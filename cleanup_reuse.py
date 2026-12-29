@@ -65,8 +65,13 @@ def run_saved_cleanup(job,controller):
         report.update(status='running',vocal_mode=request['vocal_mode'],input_duration_seconds=old['input_duration_seconds'],music_process='cover')
         c.write_json(job/'report.json',report);c.emit(phase='Final cleanup · using the saved vocal, without rerendering…')
         command=c.voice_command(job)
-        command[command.index(str(c.APP/'voice_engine.py'))]=str(c.APP/'cleanup_engine.py')
-        at=command.index('--chdir');command[at:at]=['--ro-bind',str(base),'/tmp/cleanup-source']
+        if getattr(c,'IS_WINDOWS',False):
+            import os
+            os.environ['LMS_CLEANUP_SOURCE']=str(base)
+            command[command.index('voice')]='cleanup'
+        else:
+            command[command.index(str(c.APP/'voice_engine.py'))]=str(c.APP/'cleanup_engine.py')
+            at=command.index('--chdir');command[at:at]=['--ro-bind',str(base),'/tmp/cleanup-source']
         with (job/'voice.log').open('w') as log:c.run_command(command,log,deadline)
         output=job/'production-voiced.wav';report['audio']=c.validate_audio(output,old['input_duration_seconds'])
         report['voice']=json.loads((job/'voice-report.json').read_text());output.rename(job/'result.wav')

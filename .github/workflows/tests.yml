@@ -27,3 +27,21 @@ jobs:
         run: python -m unittest discover -s tools -p 'test_*.py'
       - name: Build source archive
         run: python build_source.py --output dist/local-music-studio-source.zip
+  windows-process-tests:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install native process API bindings
+        run: python -m pip install pywin32
+      - name: Exercise native Windows process cancellation and routing
+        run: python -m unittest -v test_windows
+      - name: Verify native download reassembly and corruption refusal
+        shell: powershell
+        run: python -X utf8 packaging/windows/verify_reassembly.py
+      - name: Verify real offline firewall enforcement and repair failures
+        run: python -X utf8 packaging/windows/verify_firewall.py

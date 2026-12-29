@@ -5,8 +5,8 @@ ROOT=Path(__file__).resolve().parent
 ROOT_FILES=['restoration.py','test_restoration.py','cleanup_reuse.py','cleanup_engine.py','final_cleanup.py','test_final_cleanup.py','artifact_reduction.py','test_artifact_reduction.py','checkpoints.py','test_checkpoints.py','render_recovery.py','polish.py','test_polish.py','music_controls.py','bundle_bootstrap.py','pitch_smoothing.py','test_pitch_smoothing.py','app.py','worker.py','voice_engine.py','training_dialog.py','config.py','configure.py','launch.sh',
  'icon.svg','up.svg','down.svg','requirements-gui.txt','README.md','SECURITY.md','THIRD_PARTY.md',
  'LICENSE','.gitignore','test_worker.py','test_training.py','test_training_dialog.py','test_app.py','build_source.py',
- 'START-HERE.md','CONTRIBUTING.md','CHANGELOG.md','VERSION','requirements-dev.txt','local-music-studio.code-workspace']
-FOLDERS={'training':{'.py','.md'},'LICENSES':{'.txt'},'packaging':{'.py','.md','.txt'},'engine':{'.patch','.md','.py','.txt'},
+ 'START-HERE.md','CONTRIBUTING.md','CHANGELOG.md','VERSION','requirements-dev.txt','local-music-studio.code-workspace','windows_security.py','windows_process.py','windows_engine.py','windows_launch.py','test_windows.py','requirements-windows.txt','Install.cmd','Launch.cmd','.gitattributes','lms_files.py']
+FOLDERS={'training':{'.py','.md'},'LICENSES':{'.txt'},'packaging':{'.py','.md','.txt','.ps1','.cmd'},'engine':{'.patch','.md','.py','.txt','.h','.manifest'},
  'docs':{'.md'},'tools':{'.py'},'.vscode':{'.json'},'.github':{'.yml','.md'}}
 def source_files():
  files=[ROOT/name for name in ROOT_FILES]

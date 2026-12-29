@@ -5,6 +5,10 @@ with local JSON metrics; atomic inference exports are saved every ten batches.
 """
 import os,sys,time,json,types,logging,importlib.util,hashlib
 from pathlib import Path
+if os.name=='nt':
+ from lms_files import publish
+else:
+ def publish(temporary,destination):temporary.replace(destination)
 ROOT=Path(os.environ['RVC_ROOT']);RUN=Path(os.environ['VOICE_RUN'])
 sys.path.insert(0,str(ROOT/'rvc'))
 import numpy as np
@@ -50,14 +54,14 @@ def export():
  config=[h.data.filter_length//2+1,32,h.model.inter_channels,h.model.hidden_channels,h.model.filter_channels,h.model.n_heads,h.model.n_layers,h.model.kernel_size,h.model.p_dropout,h.model.resblock,h.model.resblock_kernel_sizes,h.model.resblock_dilation_sizes,h.model.upsample_rates,h.model.upsample_initial_channel,h.model.upsample_kernel_sizes,h.model.spk_embed_dim,h.model.gin_channels,h.data.sampling_rate]
  weights={k:v.detach().cpu().half() for k,v in g.state_dict().items() if 'enc_q' not in k}
  checkpoint={'weight':weights,'config':config,'version':'v2','f0':1,'sr':'32k','info':f"CPU test pilot: {control['batches']} gradient-update batches; not a production-quality clone",'training_batches':control['batches']}
- target=RUN/'models/voice-test-v1.pth';part=target.with_suffix('.partial');torch.save(checkpoint,part);part.replace(target)
+ target=RUN/'models/voice-test-v1.pth';part=target.with_suffix('.partial');torch.save(checkpoint,part);publish(part,target)
  with target.open('rb') as stream:digest=hashlib.file_digest(stream,'sha256').hexdigest()
  info={'training_batches':control['batches'],'version':'v2','f0':1,'sample_rate':32000,'sha256':digest}
- sidecar=RUN/'models/model-info.json';temporary=sidecar.with_suffix('.tmp');temporary.write_text(json.dumps(info,indent=2));temporary.replace(sidecar)
+ sidecar=RUN/'models/model-info.json';temporary=sidecar.with_suffix('.tmp');temporary.write_text(json.dumps(info,indent=2));publish(temporary,sidecar)
  print('SAVED TEST MODEL',control['batches'],'batches',flush=True)
 def progress():
  data={**control,'elapsed_seconds':time.monotonic()-began}
- part=RUN/'training-progress.tmp';part.write_text(json.dumps(data,indent=2));part.replace(RUN/'training-progress.json')
+ part=RUN/'training-progress.tmp';part.write_text(json.dumps(data,indent=2));publish(part,RUN/'training-progress.json')
 original_step=torch.optim.AdamW.step
 def tracked_step(self,*args,**kwargs):
  if time.monotonic()>deadline:raise BudgetReached()

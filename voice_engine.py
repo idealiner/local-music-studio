@@ -2,10 +2,14 @@
 import os,sys,json,time,hashlib,socket,gc
 from pathlib import Path
 JOB=Path(os.environ['LMS_JOB']);ROOT=Path(os.environ['LMS_RVC_ROOT'])
-interfaces=socket.if_nameindex()
-with socket.socket() as sock:
- sock.settimeout(1);error=sock.connect_ex(('1.1.1.1',443))
-assert all(name=='lo' for _,name in interfaces) and error==101
+if os.name=='nt':
+ from windows_security import offline_check
+ protection=offline_check();interfaces=protection['interfaces'];error=protection['outbound_connect_errno']
+else:
+ interfaces=socket.if_nameindex()
+ with socket.socket() as sock:
+  sock.settimeout(1);error=sock.connect_ex(('1.1.1.1',443))
+ assert all(name=='lo' for _,name in interfaces) and error==101
 import numpy as np
 import soundfile as sf
 import torch

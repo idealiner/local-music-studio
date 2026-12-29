@@ -21,6 +21,7 @@ class TrainingController(unittest.TestCase):
         self.backend = self.root / 'backend'
         self.cpu = self.root / 'cpu'
         self.cpu.mkdir()
+        if training.IS_WINDOWS:(self.cpu/'python.exe').touch()
         self.source = self.root / 'my recording.wav'
         self.source.write_bytes(b'private synthetic recording')
         self.out = self.root / 'voice-output'
@@ -70,7 +71,8 @@ class TrainingController(unittest.TestCase):
         self.assertEqual(report['checkpoint']['training_batches'], 5)
         self.assertTrue(report['original_unchanged'])
         self.assertEqual(self.source.read_bytes(), original)
-        self.assertEqual(self.out.stat().st_mode & 0o777, 0o700)
+        if os.name != 'nt':
+            self.assertEqual(self.out.stat().st_mode & 0o777, 0o700)
 
     def test_cancel_keeps_verified_checkpoint_without_marking_complete(self):
         def engine(*_):
@@ -97,9 +99,13 @@ class TrainingController(unittest.TestCase):
         self.assertEqual(report['limit_seconds'],3600)
         self.assertEqual(report['training_epoch_target'],12)
         command=commands[0]
-        self.assertEqual(command[command.index('VOICE_TRAIN_EPOCHS')+1],'12')
-        self.assertEqual(command[command.index('VOICE_TRAIN_MINUTES')+1],'60')
-        self.assertGreater(int(command[command.index('VOICE_PROCESSING_SECONDS')+1]),3500)
+        if training.IS_WINDOWS:
+            self.assertEqual(command[command.index('--minutes')+1],'60')
+            self.assertGreater(int(command[command.index('--remaining')+1]),3500)
+        else:
+            self.assertEqual(command[command.index('VOICE_TRAIN_EPOCHS')+1],'12')
+            self.assertEqual(command[command.index('VOICE_TRAIN_MINUTES')+1],'60')
+            self.assertGreater(int(command[command.index('VOICE_PROCESSING_SECONDS')+1]),3500)
         source=json.loads((self.out/'source-manifest.json').read_text())
         self.assertEqual(source['training_epoch_target'],12)
 

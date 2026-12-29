@@ -11,7 +11,7 @@ import time
 
 CODE = Path(__file__).resolve().parent
 sys.path.insert(0, str(CODE.parent))
-from config import RVC_ROOT, CPU_ENV, tool, engine_tool, ENGINE_PATH, BUNDLE_LIBS
+from config import RVC_ROOT, CPU_ENV, tool, engine_tool, ENGINE_PATH, BUNDLE_LIBS, IS_WINDOWS, worker_python, rvc_python, script_arguments
 import worker
 
 from training.budget import training_budget
@@ -58,6 +58,8 @@ def copy_recording(source, destination, deadline):
 def training_command(out, remaining, test_input=False, minutes=25):
     budget=training_budget(minutes)
     remaining = max(1, int(remaining))
+    if IS_WINDOWS:
+        return [worker_python(),*script_arguments(CODE.parent/'windows_engine.py','training',out,'--minutes',budget['minutes'],'--remaining',remaining),*(['--test-input'] if test_input else [])]
     command = [tool('timeout'), '--signal=TERM', '--kill-after=2s', str(remaining),
         tool('bwrap'), '--unshare-net', '--unshare-pid', '--die-with-parent',
         '--ro-bind', '/', '/', '--proc', '/proc', '--dev', '/dev',
@@ -131,7 +133,7 @@ def run_training(source, out, name, test_input=None, minutes=25):
             path = RVC_ROOT / 'models/pretrained_v2' / filename
             if not path.is_file() or worker.file_hash(path, deadline) != expected:
                 raise ValueError(f'The local base model {filename} is missing or unverified. No download was attempted.')
-        for path in [RVC_ROOT / 'venv/bin/python', RVC_ROOT / 'models/rmvpe.pt',
+        for path in [(CPU_ENV/'python.exe' if IS_WINDOWS else RVC_ROOT/'venv/bin/python'), RVC_ROOT / 'models/rmvpe.pt',
                      RVC_ROOT / 'rvc/assets/hubert_base/config.json', CPU_ENV]:
             if not path.exists():
                 raise ValueError('The configured local voice-training runtime is incomplete. See the setup guide.')
@@ -189,7 +191,7 @@ def main():
     try:training_budget(args.minutes)
     except ValueError as error:parser.error(str(error))
     os.umask(0o077)
-    if not args.isolated:
+    if not args.isolated and not IS_WINDOWS:
         command = [tool('bwrap'), '--unshare-net', '--die-with-parent', '--bind', '/', '/',
                    '--dev', '/dev', '--proc', '/proc', sys.executable, str(Path(__file__).resolve()),
                    '--isolated', *sys.argv[1:]]
@@ -197,7 +199,7 @@ def main():
     worker.cancelled = False
     signal.signal(signal.SIGTERM, worker.stop_handler)
     signal.signal(signal.SIGINT, worker.stop_handler)
-    ctypes.CDLL(None).prctl(1, signal.SIGTERM)
+    if not IS_WINDOWS:ctypes.CDLL(None).prctl(1, signal.SIGTERM)
     return run_training(args.audio, args.output, args.name.strip()[:80] or 'My voice test', args.test_input,args.minutes)
 
 

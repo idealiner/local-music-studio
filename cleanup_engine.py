@@ -6,10 +6,14 @@ import numpy as np
 import soundfile as sf
 from scipy.signal import resample_poly
 from final_cleanup import cleanup_vocal
-job=Path(os.environ['LMS_JOB']);base=Path('/tmp/cleanup-source')
-if any(n!='lo' for _,n in socket.if_nameindex()):raise RuntimeError('Offline protection is required.')
-with socket.socket() as s:
- if s.connect_ex(('1.1.1.1',443))!=101:raise RuntimeError('Offline protection could not be verified.')
+job=Path(os.environ['LMS_JOB']);base=Path(os.environ.get('LMS_CLEANUP_SOURCE','/tmp/cleanup-source'))
+if os.name=='nt':
+ from windows_security import offline_check
+ offline_check()
+else:
+ if any(n!='lo' for _,n in socket.if_nameindex()):raise RuntimeError('Offline protection is required.')
+ with socket.socket() as s:
+  if s.connect_ex(('1.1.1.1',443))!=101:raise RuntimeError('Offline protection could not be verified.')
 start=time.monotonic()
 request=json.loads((job/'request.json').read_text());old=json.loads((base/'report.json').read_text())
 voice=old['voice'];vocal,rate=sf.read(base/'converted-vocals.wav',dtype='float32')

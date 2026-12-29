@@ -1,5 +1,7 @@
 # Local Music Studio
 
+**[Download the native Windows beta](https://github.com/idealiner/local-music-studio/releases/tag/v0.4.0-windows-beta.1)** — Windows 11 x64 / AVX2, with Python and engines bundled. See [Windows installation and privacy boundaries](docs/WINDOWS.md). No Linux or WSL required. Automated Windows Server 2022 checks passed; manual Windows 11 installation and audio-device checks remain pending.
+
 **[Download Local Music Studio 0.3.3 for Linux](https://github.com/idealiner/local-music-studio/releases/tag/v0.3.3)**
 
 The offline installer is supplied as four verified download parts. Download all
@@ -7,21 +9,21 @@ parts, `parts.json`, `reassemble-installer.py` and `START-HERE.txt` from the rel
 then run `python3 reassemble-installer.py` in their download folder. This creates
 the complete installer after checking its SHA-256. Follow `START-HERE.txt` to install.
 
-**Platform:** Linux Mint 22 / Ubuntu 24.04, Intel/AMD x86-64. No Windows, macOS or
-ARM installer is provided. Installation and audio processing work offline; allow
+**Stable Linux platform:** Linux Mint 22 / Ubuntu 24.04, Intel/AMD x86-64.
+The Windows beta is linked above. No macOS or ARM installer is provided. Installation and audio processing work offline; allow
 6 GB for the installed program plus space for downloads and your own work.
 
 
 **Colleagues:** begin with [START-HERE.md](START-HERE.md) and the offline installer
 in `dist/`. **Developers:** open `local-music-studio.code-workspace` in VS Code and
 follow [development setup](docs/DEVELOPMENT.md). See [the project map](docs/ARCHITECTURE.md)
-and [GitHub publishing guide](docs/GITHUB.md). Release: **0.3.3**, Linux x86-64.
+and [GitHub publishing guide](docs/GITHUB.md). Stable release: **0.3.3**, Linux x86-64; native Windows beta: **0.4.0 beta 1**.
 
 The source repository includes no personal recordings, trained voices, model
 weights or binary runtimes. The separately ignored `dist/` folder contains the
 colleague-ready installer with public runtime assets.
 
-A small Linux desktop app for **offline demo production and singing-voice conversion**. It uses an existing local ACE-Step CPU installation, with optional local RVC and Demucs engines. No account, web server, cloud inference or model downloader is included.
+A desktop app for Linux, with a native Windows beta, for **offline demo production and singing-voice conversion**. It uses an existing local ACE-Step CPU installation, with optional local RVC and Demucs engines. No account, web server, cloud inference or model downloader is included.
 
 ## What it does
 

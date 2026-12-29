@@ -1,3 +1,4 @@
+from config import IS_WINDOWS, worker_python, script_arguments
 import sys
 """Native, offline-only UI for the shared bounded training controller."""
 import json
@@ -253,7 +254,7 @@ class TrainingDialog(QDialog):
         self.use_checkpoint.setVisible(False)
         for button in [self.play_before, self.play_after, self.stop_audio]:
             button.setEnabled(False)
-        self.process.start(sys.executable, args)
+        self.process.start(worker_python(), (["-X","utf8"] if IS_WINDOWS else [])+args)
         self.timer.start(500)
         self.tick()
 

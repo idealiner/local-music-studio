@@ -16,7 +16,7 @@ class SimpleWorkflows(unittest.TestCase):
 
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()
-        self.root=Path(self.temp.name)
+        self.root=Path(self.temp.name).resolve()
         (self.root/'state').mkdir()
         self.app_patch=patch.object(studio,'APP',self.root);self.app_patch.start()
         self.settings={'source':None,'vocal_mode':'guide','lyrics':'Keep my draft words',

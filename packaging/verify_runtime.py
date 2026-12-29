@@ -18,16 +18,19 @@ def main():
     parser.add_argument('--app',type=Path,required=True)
     parser.add_argument('--report',type=Path,required=True)
     args=parser.parse_args();app=args.app
+    windows=os.name=='nt'
     paths={'ace_root':str(app/'engines/ace-step'),'qt_python':str(app/'runtime/env/bin/python'),
            'rvc_root':str(app/'engines/rvc'),'cpu_env':str(app/'runtime/env'),
            'demucs_repo':str(app/'engines/demucs-models')}
+    if windows:
+        paths.update(qt_python=str(app/'runtime/pythonw.exe'),cpu_env=str(app/'runtime'))
     (app/'state').mkdir(exist_ok=True)
     (app/'state/paths.json').write_text(json.dumps(paths))
     os.environ['QT_QPA_PLATFORM']='offscreen'
     sys.path.insert(0,str(app))
     import worker
     from checkpoints import saved_steps,resumable
-    report={'version':'0.3.3','synthetic_audio_only':True,'personal_voice_models_used':False,
+    report={'version':('0.4.0-beta.1' if windows else '0.3.3'),'synthetic_audio_only':True,'personal_voice_models_used':False,
             'offline_protection':worker.offline_check()}
     assert not list((app/'data').glob('voices/*'))
     assert not list((app/'data').glob('jobs/*'))
@@ -63,6 +66,13 @@ def main():
                  'seed':123456,'bpm':0,'keyscale':'',**extra}
         (folder/'request.json').write_text(json.dumps(request));return folder
     music=job('package-checkpoint-test')
+    def checked_job(folder,resume=False,expected=0):
+        result=worker.run_job(folder,resume=resume)
+        if result!=expected:
+            for name in ['voice.log','conversion.log','generation.log']:
+                path=folder/name
+                if path.exists():print(name,path.read_text(errors='replace')[-10000:],flush=True)
+            raise AssertionError((folder/'report.json').read_text())
     original_run=worker.run_command
     def stop_after_completed_step(command,log,deadline,on_tick=None):
         def tick():
@@ -71,12 +81,12 @@ def main():
         return original_run(command,log,deadline,tick if on_tick else None)
     start=time.monotonic()
     with patch.object(worker,'run_command',side_effect=stop_after_completed_step):
-        assert worker.run_job(music)==1
+        checked_job(music,expected=1)
     first=json.loads((music/'report.json').read_text())
     assert first['status']=='cancelled' and resumable(music)
     assert len(saved_steps(music))==2
     worker.cancelled=False
-    assert worker.run_job(music,resume=True)==0
+    checked_job(music,resume=True)
     result=json.loads((music/'report.json').read_text())
     log=(music/'generation.log').read_text()
     assert 'Resuming after completed step 2/8' in log
@@ -85,7 +95,7 @@ def main():
     report['actual_cover_cancel_resume']={'status':'passed','seconds':time.monotonic()-start,'playable_steps':8,
                                          'original_unchanged':True,'no_time_limit':result['limit_seconds'] is None}
     polish=job('package-polish-test',music_process='polish',preservation=1)
-    assert worker.run_job(polish)==0
+    checked_job(polish)
     report['actual_polish_original']='passed'
     # Verify only named public base weights, and that training/voice modules import without downloads.
     import torch
@@ -117,11 +127,11 @@ def main():
     import numpy as np
     index=faiss.IndexFlatL2(768)
     index.add(np.random.default_rng(1234).normal(0,.1,(16,768)).astype('float32'))
-    test_index=args.report.parent/'synthetic-test.index';faiss.write_index(index,str(test_index))
+    test_index=args.report.parent/'synthetic-test.index';test_index.write_bytes(faiss.serialize_index(index).tobytes())
     voice=job('package-voice-test',vocal_mode='convert',dry_vocal=True,voice_model=str(test_voice),
               voice_index=str(test_index),smooth_pitch_slips=True,reduce_voice_artifacts=True,voice_pitch=0)
     started=time.monotonic()
-    assert worker.run_job(voice)==0
+    checked_job(voice)
     voice_report=json.loads((voice/'report.json').read_text())
     assert voice_report['voice']['restricted_weights_loader'] and voice_report['original_unchanged']
     assert voice_report['voice']['artifact_reduction']=={'enabled':True,'index_rate':.45,'protect':.20,'restore_unvoiced':True}
@@ -138,7 +148,7 @@ def main():
         request['cleanup_from_job']=str(voice)
         cleanup=app/'data/jobs'/('package-cleanup-'+strength);cleanup.mkdir()
         (cleanup/'request.json').write_text(json.dumps(request))
-        assert worker.run_job(cleanup)==0
+        checked_job(cleanup)
         cleaned=json.loads((cleanup/'report.json').read_text())
         assert cleaned['postprocess_only'] and cleaned['original_unchanged']
         assert cleaned['voice']['final_cleanup']['strength']==strength
@@ -148,8 +158,11 @@ def main():
     report['actual_gentle_strong_saved_cleanup']='passed'
     report['training_voice_dependencies_and_public_base_hashes']='passed'
     report['full_voice_training_repeated']=False
-    report['original_home_hidden']=not any(Path('/home').iterdir())
-    assert report['original_home_hidden']
+    report['original_home_hidden']=False if windows else not any(Path('/home').iterdir())
+    if windows:
+        report['windows_offline_firewall_verified']=True
+        report['filesystem_isolation']='Windows user permissions; Linux namespace hiding is not provided'
+    else:assert report['original_home_hidden']
     suite=unittest.defaultTestLoader.discover(str(app),pattern='test_*.py')
     with (args.report.parent/'regression-tests.log').open('w') as stream:
         tests=unittest.TextTestRunner(stream=stream,verbosity=1).run(suite)

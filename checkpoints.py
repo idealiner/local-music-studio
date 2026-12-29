@@ -1,3 +1,4 @@
+from lms_files import publish
 """Local engine checkpoints and playable completed steps; no network access."""
 import hashlib
 import json
@@ -44,5 +45,5 @@ def prepare_checkpoints(job, production, model_paths, engine, hash_file):
         if json.loads(path.read_text())!=identity:
             raise ValueError('This saved run uses different audio, settings or engine/model files. Start a new take; the saved run was kept.')
     else:
-        tmp=path.with_suffix('.tmp');tmp.write_text(json.dumps(identity,indent=2));tmp.replace(path)
+        tmp=path.with_suffix('.tmp');tmp.write_text(json.dumps(identity,indent=2));publish(tmp,path)
     return identity

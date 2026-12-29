@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.patch text eol=lf
+*.zip -text
+*.run -text
+*.dll -text
+*.exe -text
