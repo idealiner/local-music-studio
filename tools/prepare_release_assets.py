@@ -9,8 +9,8 @@ import shutil
 
 def prepare(installer, output, part_bytes=1024 ** 3):
     installer, output = Path(installer), Path(output)
-    if not re.fullmatch(r'LocalMusicStudio-[0-9.]+-Linux-x86_64\.run', installer.name):
-        raise ValueError('Select a versioned Local Music Studio Linux installer')
+    if not re.fullmatch(r'LocalMusicStudio-[0-9A-Za-z.+-]+-(?:Linux-x86_64\.run|Windows-x86_64\.zip)', installer.name):
+        raise ValueError('Select a versioned Local Music Studio Linux or Windows package')
     if not installer.is_file() or installer.stat().st_size == 0:
         raise ValueError('Installer is missing or empty')
     if not 1 <= part_bytes <= 1024 ** 3:

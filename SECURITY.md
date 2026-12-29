@@ -1,5 +1,11 @@
 # Privacy boundaries
 
+The namespace details below describe Linux. The native Windows beta uses
+verified per-program Windows Firewall blocks and kill-on-close Job Objects.
+Windows does not hide the user filesystem from processing code. See
+[Windows privacy boundaries](docs/WINDOWS.md#privacy-boundaries).
+
+
 - The Linux launcher creates a network namespace with no external interface. The app checks it before enabling file processing and refuses an unprotected launch.
 - Model subprocesses receive additional file isolation. They cannot browse normal home folders; their shared code/models are read-only and their selected job folder is writable.
 - No backend automatically downloads a missing model. Local media tools are restricted to file/pipe protocols. There is no API key, remote inference endpoint, telemetry client, account or public server.

@@ -26,6 +26,12 @@ class ReleaseAssets(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             reassemble(self.parts)
 
+    def test_windows_zip_round_trip(self):
+        package=self.root/'LocalMusicStudio-0.4.0-beta.1-Windows-x86_64.zip'
+        package.write_bytes(self.data)
+        prepare(package,self.parts,part_bytes=1024)
+        self.assertEqual(reassemble(self.parts).read_bytes(),self.data)
+
     def test_corruption_rejected_without_publishing_installer(self):
         manifest = prepare(self.installer, self.parts, part_bytes=1024)
         (self.parts / manifest['parts'][0]['file']).write_bytes(b'corrupt')

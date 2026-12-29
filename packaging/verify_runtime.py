@@ -18,16 +18,19 @@ def main():
     parser.add_argument('--app',type=Path,required=True)
     parser.add_argument('--report',type=Path,required=True)
     args=parser.parse_args();app=args.app
+    windows=os.name=='nt'
     paths={'ace_root':str(app/'engines/ace-step'),'qt_python':str(app/'runtime/env/bin/python'),
            'rvc_root':str(app/'engines/rvc'),'cpu_env':str(app/'runtime/env'),
            'demucs_repo':str(app/'engines/demucs-models')}
+    if windows:
+        paths.update(qt_python=str(app/'runtime/pythonw.exe'),cpu_env=str(app/'runtime'))
     (app/'state').mkdir(exist_ok=True)
     (app/'state/paths.json').write_text(json.dumps(paths))
     os.environ['QT_QPA_PLATFORM']='offscreen'
     sys.path.insert(0,str(app))
     import worker
     from checkpoints import saved_steps,resumable
-    report={'version':'0.3.3','synthetic_audio_only':True,'personal_voice_models_used':False,
+    report={'version':('0.4.0-beta.1' if windows else '0.3.3'),'synthetic_audio_only':True,'personal_voice_models_used':False,
             'offline_protection':worker.offline_check()}
     assert not list((app/'data').glob('voices/*'))
     assert not list((app/'data').glob('jobs/*'))
@@ -148,8 +151,11 @@ def main():
     report['actual_gentle_strong_saved_cleanup']='passed'
     report['training_voice_dependencies_and_public_base_hashes']='passed'
     report['full_voice_training_repeated']=False
-    report['original_home_hidden']=not any(Path('/home').iterdir())
-    assert report['original_home_hidden']
+    report['original_home_hidden']=False if windows else not any(Path('/home').iterdir())
+    if windows:
+        report['windows_offline_firewall_verified']=True
+        report['filesystem_isolation']='Windows user permissions; Linux namespace hiding is not provided'
+    else:assert report['original_home_hidden']
     suite=unittest.defaultTestLoader.discover(str(app),pattern='test_*.py')
     with (args.report.parent/'regression-tests.log').open('w') as stream:
         tests=unittest.TextTestRunner(stream=stream,verbosity=1).run(suite)

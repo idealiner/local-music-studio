@@ -10,7 +10,7 @@ def reassemble(directory):
     directory = Path(directory)
     manifest = json.loads((directory / 'parts.json').read_text())
     name = manifest['installer']
-    if not re.fullmatch(r'LocalMusicStudio-[0-9.]+-Linux-x86_64\.run', name):
+    if not re.fullmatch(r'LocalMusicStudio-[0-9A-Za-z.+-]+-(?:Linux-x86_64\.run|Windows-x86_64\.zip)', name):
         raise ValueError('Unexpected installer filename')
     target = directory / name
     partial = target.with_suffix(target.suffix + '.partial')

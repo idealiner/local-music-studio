@@ -18,6 +18,10 @@ class OfflineJobs(unittest.TestCase):
         worker.cancelled = False
 
     def test_rejects_online_environment(self):
+        if worker.IS_WINDOWS:
+            with patch("windows_security.offline_check",side_effect=RuntimeError("Offline protection unavailable")):
+                with self.assertRaisesRegex(RuntimeError,"Offline protection"):worker.offline_check()
+            return
         with patch.object(worker.socket, "if_nameindex", return_value=[(1, "lo"), (2, "eth0")]):
             with self.assertRaisesRegex(RuntimeError, "Offline protection"):
                 worker.offline_check()

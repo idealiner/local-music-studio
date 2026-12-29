@@ -1,3 +1,4 @@
+from config import IS_WINDOWS, worker_python, script_arguments
 """Small native desktop interface for the existing offline ACE-Step CPU engine."""
 import argparse
 import json
@@ -1003,7 +1004,7 @@ class Window(QMainWindow):
         self.process.readyReadStandardOutput.connect(self.read_worker)
         self.process.finished.connect(self.worker_finished)
         self.process.errorOccurred.connect(self.worker_error)
-        self.process.start(sys.executable, [str(APP / "worker.py"), "--job", str(self.job)]+(["--resume"] if resume else []))
+        self.process.start(worker_python(), script_arguments(APP/"worker.py", "--job", self.job, *(["--resume"] if resume else [])))
         self.status.setText("Checking your demo…")
         self.timer.start(500)
         self.update_clock()

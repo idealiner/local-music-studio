@@ -1,5 +1,8 @@
 # Local Music Studio
 
+**Native Windows beta development:** see [Windows setup and privacy boundaries](docs/WINDOWS.md).
+The Windows build is undergoing native CI validation; the stable Linux release below is unchanged.
+
 **[Download Local Music Studio 0.3.3 for Linux](https://github.com/idealiner/local-music-studio/releases/tag/v0.3.3)**
 
 The offline installer is supplied as four verified download parts. Download all

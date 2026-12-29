@@ -1,6 +1,7 @@
 """Qt state tests with synthetic completion/cancellation events; no training is simulated to a user."""
 import json
 import os
+import sys
 from pathlib import Path
 import tempfile
 import time
@@ -101,7 +102,7 @@ class TrainingWindow(unittest.TestCase):
         self.dialog.process=process
         process.finished.connect(self.dialog.on_training_process_finished)
         self.dialog.timer.start(5000)
-        process.start('/usr/bin/python3',['-c','pass'])
+        process.start(sys.executable,['-c','pass'])
         QTimer.singleShot(500,self.dialog.reject)
         self.dialog.exec()
         self.assertIsNone(self.dialog.process, 'Process completion never reached the dialog handler')

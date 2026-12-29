@@ -1,0 +1,19 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1+cpu
+torchaudio==2.5.1+cpu
+PySide6-Essentials==6.8.3
+numpy==1.26.4
+scipy==1.14.1
+transformers==4.49.0
+faiss-cpu==1.13.0
+librosa==0.10.2.post1
+numba==0.61.2
+praat-parselmouth==0.4.7
+soundfile>=0.13,<0.15
+demucs==4.0.1
+pywin32>=308,<400
+einops>=0.8,<0.9
+omegaconf>=2.3,<3
+matplotlib>=3.9,<4
+python-dotenv>=1,<2
+ffmpeg-python>=0.2,<0.3

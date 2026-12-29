@@ -1,0 +1,78 @@
+name: Windows native beta
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Source branch or commit to build
+        default: feature/windows-native
+        required: true
+permissions:
+  contents: write
+jobs:
+  native-package:
+    runs-on: windows-2022
+    timeout-minutes: 75
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.source_ref }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Prepare native Windows distribution
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'LMS package with spaces'
+          $work = Join-Path $env:RUNNER_TEMP 'lms-work'
+          "LMS_PACKAGE=$package" >> $env:GITHUB_ENV
+          "LMS_WORK=$work" >> $env:GITHUB_ENV
+          python -X utf8 packaging/windows/build.py --package "$package" --work "$work"
+      - name: Configure app-only offline rules on the disposable runner
+        shell: powershell
+        run: |
+          Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True
+          & packaging/windows/firewall.ps1 -Root $env:LMS_PACKAGE
+          & "$env:LMS_PACKAGE\runtime\python.exe" -X utf8 "$env:LMS_PACKAGE\windows_security.py"
+          if ($LASTEXITCODE -ne 0) { throw 'Offline protection verification failed' }
+      - name: Verify native engines, UI, cancellation, saved cleanup and unit tests
+        shell: pwsh
+        run: |
+          $validation = Join-Path $env:LMS_WORK 'validation'
+          New-Item -ItemType Directory -Path $validation -Force | Out-Null
+          & "$env:LMS_PACKAGE\runtime\python.exe" -X utf8 "$env:LMS_PACKAGE\packaging\verify_runtime.py" --app "$env:LMS_PACKAGE" --report "$validation\runtime-verification.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Native Windows runtime checks failed' }
+      - name: Verify real training using synthetic harmonics only
+        shell: pwsh
+        run: |
+          & "$env:LMS_PACKAGE\runtime\python.exe" -X utf8 "$env:LMS_PACKAGE\packaging\windows\verify_training.py" --app "$env:LMS_PACKAGE" --report "$env:LMS_WORK\validation\training-verification.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Native Windows training checks failed' }
+      - name: Create audited Windows ZIP and release parts
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:LMS_WORK 'dist'
+          python -X utf8 packaging/windows/package.py --package "$env:LMS_PACKAGE" --validation "$env:LMS_WORK\validation" --output "$out"
+      - name: Upload verified outputs to an unpublished beta draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = 'v0.4.0-windows-beta.1'
+          $notes = 'Native Windows CPU beta. All bundled runtime, offline-protection, engine, voice-conversion, cleanup, process-control and synthetic-training checks passed on Windows Server 2022. Not yet manually tested on every Windows 11 device. Download every part plus parts.json and both Reassemble-Windows files. Double-click the .cmd file, extract the verified ZIP, then run Install.cmd. One administrator approval configures app-only offline firewall rules and the Microsoft runtime. No Linux, WSL, external Python, personal recordings or personal trained voices are included. The stable Linux release is unchanged.'
+          $existing = gh release list --json tagName,isDraft --jq ".[] | select(.tagName == `"$tag`") | .tagName"
+          if (-not $existing) {
+            gh release create $tag --draft --prerelease --title 'Local Music Studio Windows beta 1' --target (git rev-parse HEAD) --notes $notes
+            if ($LASTEXITCODE -ne 0) { throw 'Could not create Windows beta draft' }
+          }
+          $assets = Get-ChildItem -LiteralPath "$env:LMS_WORK\dist\release-assets" -File | ForEach-Object { $_.FullName }
+          gh release upload $tag @assets --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Windows beta asset upload failed' }
+      - name: Show failure details without uploading audio or models
+        if: failure()
+        shell: pwsh
+        run: |
+          if (Test-Path "$env:LMS_WORK\validation") {
+            Get-ChildItem "$env:LMS_WORK\validation" -Recurse -File -Include *.log | ForEach-Object { Write-Host $_.Name; Get-Content $_.FullName -Tail 50 }
+          }

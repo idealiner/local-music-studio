@@ -15,7 +15,7 @@ import sys
 import time
 import wave
 
-from config import APP, ACE_ROOT as BASE, RVC_ROOT, CPU_ENV, DEMUCS_REPO, tool, engine_tool, ENGINE_PATH, BUNDLE_LIBS
+from config import APP, ACE_ROOT as BASE, RVC_ROOT, CPU_ENV, DEMUCS_REPO, tool, engine_tool, ENGINE_PATH, BUNDLE_LIBS, IS_WINDOWS, worker_python, rvc_python, script_arguments
 MODELS = ["Qwen3-Embedding-0.6B-Q8_0.gguf", "acestep-v15-turbo-Q4_K_M.gguf", "vae-BF16.gguf"]
 from music_controls import validate_music_controls
 from checkpoints import prepare_checkpoints, saved_steps, resumable
@@ -24,6 +24,9 @@ cancelled = False
 
 
 def offline_check():
+    if IS_WINDOWS:
+        from windows_security import offline_check as windows_offline
+        return windows_offline()
     interfaces = socket.if_nameindex()
     if not interfaces or any(name != "lo" for _, name in interfaces):
         raise RuntimeError("Offline protection is not active. Open the app using its launcher.")
@@ -61,6 +64,12 @@ def check_deadline(deadline):
 
 
 def stop_process(process):
+    if IS_WINDOWS:
+        if process.poll() is None:
+            process.terminate()
+            try:process.wait(timeout=2)
+            except subprocess.TimeoutExpired:process.kill();process.wait()
+        return
     if process.poll() is None:
         try:
             os.killpg(process.pid, signal.SIGTERM)
@@ -74,8 +83,12 @@ def stop_process(process):
 
 
 def run_command(command, log, deadline, on_tick=None):
-    process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log,
-                               stderr=subprocess.STDOUT, start_new_session=True)
+    if IS_WINDOWS:
+        from windows_process import WindowsProcess
+        process=WindowsProcess(command,log)
+    else:
+        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log,
+                                   stderr=subprocess.STDOUT, start_new_session=True)
     try:
         while process.poll() is None:
             check_deadline(deadline)
@@ -162,6 +175,8 @@ def make_caption(style, strength, vocal_mode='instrumental'):
 
 
 def voice_command(job):
+    if IS_WINDOWS:
+        return [worker_python(),*script_arguments(APP/'windows_engine.py','voice',job)]
     repo_mount=['--ro-bind',str(DEMUCS_REPO),str(DEMUCS_REPO)] if DEMUCS_REPO.is_dir() else []
     return [tool('bwrap'),'--unshare-net','--unshare-pid','--die-with-parent',
         '--ro-bind','/','/','--proc','/proc','--dev','/dev','--tmpfs','/tmp','--tmpfs','/home',
@@ -189,9 +204,12 @@ def voice_command(job):
 def native_command(job):
     production=json.loads((job/'production.json').read_text())
     reference=[] if float(production.get('audio_cover_strength',.5))==0 else ['--src-audio',str(job/'original.wav')]
-    engine = [str(BASE / "native/checkpoint-engine/ace-synth"), *reference,
+    engine = [str(BASE / ("native/checkpoint-engine/ace-synth.exe" if IS_WINDOWS else "native/checkpoint-engine/ace-synth")), *reference,
               "--request", str(job / "production.json"), "--embedding", str(BASE / "models" / MODELS[0]),
               "--dit", str(BASE / "models" / MODELS[1]), "--vae", str(BASE / "models" / MODELS[2]), "--wav"]
+    if IS_WINDOWS:
+        os.environ.update({'LMS_CHECKPOINT_DIR':str(job/'checkpoints'),'GGML_BACKEND':'CPU','OMP_NUM_THREADS':'6'})
+        return engine
     return [tool("bwrap"), "--unshare-net", "--unshare-pid", "--die-with-parent",
             "--ro-bind", "/", "/", "--proc", "/proc", "--dev", "/dev",
             "--tmpfs", "/tmp", "--tmpfs", "/home", "--tmpfs", "/root", "--tmpfs", "/run",
@@ -258,9 +276,9 @@ def run_job(job, resume=False):
         polish_mode=request.get('music_process','cover')=='polish'
         report['music_process']='polish' if polish_mode else 'cover'
         needs_voice = vocal_mode in ('my_voice','convert')
-        required = [] if vocal_mode == 'convert' or polish_mode else [BASE / "native/checkpoint-engine/ace-synth", *(BASE / "models" / n for n in MODELS)]
+        required = [] if vocal_mode == 'convert' or polish_mode else [BASE / ("native/checkpoint-engine/ace-synth.exe" if IS_WINDOWS else "native/checkpoint-engine/ace-synth"), *(BASE / "models" / n for n in MODELS)]
         if needs_voice:
-            required += [RVC_ROOT/'venv/bin/python',RVC_ROOT/'models/rmvpe.pt',RVC_ROOT/'rvc/infer/hubert.py']
+            required += [(CPU_ENV/'python.exe' if IS_WINDOWS else RVC_ROOT/'venv/bin/python'),RVC_ROOT/'models/rmvpe.pt',RVC_ROOT/'rvc/infer/hubert.py']
             if not request.get('dry_vocal',False) or vocal_mode != 'convert':
                 required += [DEMUCS_REPO/'955717e8-8726e21a.th']
             model = Path(request.get('voice_model','')).expanduser()
@@ -399,7 +417,7 @@ if __name__ == "__main__":
     os.umask(0o077)
     signal.signal(signal.SIGTERM, stop_handler)
     signal.signal(signal.SIGINT, stop_handler)
-    ctypes.CDLL(None).prctl(1, signal.SIGTERM)
+    if not IS_WINDOWS:ctypes.CDLL(None).prctl(1, signal.SIGTERM)
     parser = argparse.ArgumentParser()
     parser.add_argument("--job", type=Path, required=True)
     parser.add_argument("--resume",action="store_true")
